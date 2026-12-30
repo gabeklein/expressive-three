@@ -1,4 +1,4 @@
-import { Model } from '@expressive/mvc';
+import { def, Model } from '@expressive/mvc';
 import * as THREE from 'three';
 
 const OBJECT = new WeakMap<object, THREE.Object3D>();
@@ -48,6 +48,11 @@ abstract class Object3D<T extends THREE.Object3D = THREE.Object3D> extends Model
     object.name = String(this);
     OBJECT.set(this, object);
     NODE.set(object, this);
+
+    this.parent = placement();
+    this.children = def(() => ({ get: () => [...placed(this)], set: false }));
+    members(this, ['visible', 'castShadow', 'receiveShadow', 'position', 'rotation', 'scale']);
+    def(this);
   }
 
   /** Turn to face a point in world space. */
@@ -76,21 +81,22 @@ function node<T extends THREE.Object3D, K extends keyof T & string = never, B ex
   keys: readonly K[] = [],
   base?: B
 ) {
+  const changed =
+    'updateProjectionMatrix' in Type.prototype
+      ? (object: THREE.Object3D) => (object as THREE.PerspectiveCamera).updateProjectionMatrix()
+      : undefined;
+
   abstract class Node extends ((base || Object3D) as typeof Object3D<T>) {
+    constructor(...args: Model.Args) {
+      super(...args);
+      members(this, keys, changed);
+      def(this);
+    }
+
     protected create() {
       return new (Type as unknown as new () => T)();
     }
   }
-
-  if (keys.length)
-    Node.on({
-      setup: contract(
-        [...keys],
-        'updateProjectionMatrix' in Type.prototype
-          ? (object) => (object as THREE.Camera & { updateProjectionMatrix(): void }).updateProjectionMatrix()
-          : undefined
-      )
-    });
 
   return Node as unknown as Pick<B, keyof B> &
     (abstract new (...args: Model.Args) => InstanceType<B> & Object3D<T> & Pick<T, K>);
@@ -110,57 +116,50 @@ function objectOf(self: object) {
   return OBJECT.get(self)!;
 }
 
+function members(self: Object3D, keys: readonly string[], changed?: (object: THREE.Object3D) => void) {
+  for (const key of keys) (self as unknown as Members)[key] = member(changed);
+}
+
 /**
- * At `setup` a subclass default is still a plain own value - route it to the object.
- * `changed` runs after defaults land and after each write. Geometry and materials held
- * by members are counted - one no node holds any more is disposed.
+ * A field stored on the three.js object. A subclass default is placed there; where a subclass
+ * derives the field instead, each value is written through. Geometry and materials held by
+ * members are counted - one no node holds any more is disposed.
  */
-function contract<T extends Object3D>(keys: string[], changed?: (object: THREE.Object3D) => void) {
-  return (self: T) => {
-    const object = objectOf(self) as unknown as Members;
-    const held: Members = {};
-    const live = new Set(keys.filter((key) => vector(object[key])));
+function member(changed?: (object: THREE.Object3D) => void) {
+  return def((key, self: Object3D, state: Members) => {
+    const target = objectOf(self);
+    const object = target as unknown as Members;
+    const live = vector(object[key]);
 
-    for (const key of keys) {
-      const own = Object.getOwnPropertyDescriptor(self, key);
-
-      if (own && !('value' in own))
-        throw new Error(
-          `${self}.${key} is stored on its three.js object - assign a value, or derive one in an effect.`
-        );
-
-      if (own) {
-        delete (self as unknown as Members)[key];
-        place(object, key, own.value, live.has(key));
-      }
-
-      (self as Model).set(key, {
-        get: () => object[key],
-        set(value: unknown) {
-          try {
-            return write(self, object, key, value, live.has(key));
-          } finally {
-            const previous = held[key];
-
-            if (object[key] !== previous) {
-              hold((held[key] = object[key]));
-              release(previous);
-            }
-
-            changed?.(object as unknown as THREE.Object3D);
-          }
-        }
-      });
-
-      hold((held[key] = object[key]));
+    if (key in state) {
+      place(object, key, state[key], live);
+      delete state[key];
+      changed?.(target);
     }
 
-    changed?.(object as unknown as THREE.Object3D);
+    let held = object[key];
 
-    return () => {
-      for (const key of keys) release(held[key]);
+    hold(held);
+
+    return {
+      get: () => object[key],
+      set(value: unknown) {
+        try {
+          return write(self, object, key, value, live);
+        } finally {
+          const previous = held;
+
+          if (object[key] !== previous) {
+            hold((held = object[key]));
+            release(previous);
+          }
+
+          changed?.(target);
+        }
+      },
+      destroy: () => release(held)
     };
-  };
+  });
 }
 
 function resources(value: unknown) {
@@ -205,7 +204,7 @@ function write(self: Model, object: Members, key: string, value: unknown, live: 
 
   if (!v.equals(value as THREE.Vector3)) {
     v.copy(value as THREE.Vector3);
-    self.set(key);
+    if ((self as unknown as Members)[key] === v) self.set(key);
   }
 
   throw false;
@@ -229,28 +228,27 @@ function alive(node: Object3D | null | undefined) {
 }
 
 /** `parent` stays out of the store, so a node held there is not adopted; an instruction on it is left to resolve. */
-function placement(self: Object3D) {
-  const own = Object.getOwnPropertyDescriptor(self, 'parent');
+function placement() {
+  return def<Object3D | null | undefined>(
+    (key, self: Object3D, state) => {
+      let value = state[key] as Object3D | null | undefined;
 
-  if (!own || 'value' in own) {
-    let value = own?.value as Object3D | null | undefined;
+      delete state[key];
 
-    delete (self as Partial<Object3D>).parent;
+      return {
+        get: () => (value && value.get(null) ? undefined : value),
+        set(next) {
+          if (next !== value) {
+            value = next;
+            self.set('parent');
+          }
 
-    (self as Model).set('parent', {
-      get: () => (value && value.get(null) ? undefined : value),
-      set(next: unknown) {
-        if (next !== value) {
-          value = next as Object3D | null | undefined;
-          self.set('parent');
+          throw false;
         }
-
-        throw false;
-      }
-    });
-  }
-
-  (self as Model).set('children', { get: () => [...placed(self)], set: false });
+      };
+    },
+    { overridden: (_key, next) => (typeof next == 'symbol' ? false : undefined) }
+  );
 }
 
 function mount(self: Object3D) {
@@ -275,7 +273,7 @@ function mount(self: Object3D) {
       objectOf(target).add(object);
       placed(target).add(self);
       target.set('children');
-      release = target.get(null, resolve);
+      release = target.set(null, resolve);
     }
   }
 
@@ -324,13 +322,6 @@ function verify() {
   TOUCHED.clear();
 }
 
-Object3D.on({
-  setup(self) {
-    placement(self);
-
-    return contract(['visible', 'castShadow', 'receiveShadow', 'position', 'rotation', 'scale'])(self);
-  },
-  ready: mount
-});
+Object3D.on({ ready: mount });
 
 export { Group, Mesh, node, nodeOf, Object3D, objectOf, Scene, verify };
