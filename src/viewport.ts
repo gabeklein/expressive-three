@@ -1,4 +1,4 @@
-import { ref, Model } from '@expressive/mvc';
+import { def, ref, Model } from '@expressive/mvc';
 import * as THREE from 'three';
 
 import { fit } from './camera';
@@ -40,7 +40,11 @@ class Viewport<R extends Viewport.Renderer = THREE.WebGLRenderer> extends Model 
   shadows = false;
 
   /** What is drawn into while attached. */
-  declare readonly surface: Viewport.Surface | undefined;
+  readonly surface: Viewport.Surface | undefined = def<Viewport.Surface | undefined>((_key, self) => ({
+    get: () => SURFACE.get(self),
+    set: false,
+    destroy: () => DETACH.get(self)?.()
+  }));
 
   /** For a host's `<canvas ref>` - attached while the element is mounted. */
   canvas = ref<HTMLCanvasElement>((element) => this.attach(element));
@@ -156,13 +160,5 @@ function recompile(scene: THREE.Object3D) {
     for (const each of Array.isArray(material) ? material : [material]) if (each) each.needsUpdate = true;
   });
 }
-
-Viewport.on({
-  setup(self) {
-    (self as Model).set('surface', { get: () => SURFACE.get(self), set: false });
-
-    return () => DETACH.get(self)?.();
-  }
-});
 
 export { Viewport };

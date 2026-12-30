@@ -86,25 +86,20 @@ const RAY = new THREE.Raycaster();
  */
 class Pointer extends Model {
   /** Nearest pointer target along the ray. */
-  declare readonly hit: Object3D | undefined;
+  readonly hit: Object3D | undefined = aimed('hit');
 
   /** Where the ray meets `hit`, in world space. */
-  declare readonly point: THREE.Vector3 | undefined;
+  readonly point: THREE.Vector3 | undefined = aimed('point');
 
   /** Whether this source is pressing - a button held, a touch down. */
-  declare readonly pressed: boolean;
+  readonly pressed: boolean = aimed('pressed');
 }
 
-Pointer.on({
-  setup(self) {
-    const aim: Aim = { pressed: false };
+function aimed<K extends 'hit' | 'point' | 'pressed'>(key: K) {
+  return def<Aim[K]>((_key, self) => ({ get: () => AIM.get(self)![key], set: false })) as Aim[K];
+}
 
-    AIM.set(self, aim);
-
-    for (const key of ['hit', 'point', 'pressed'] as const)
-      (self as Model).set(key, { get: () => aim[key], set: false });
-  }
-});
+Pointer.on({ setup: (self) => void AIM.set(self, { pressed: false }) });
 
 /**
  * Make a node a pointer target - its field reads `{ point, sources }` while any `Pointer` aims at it

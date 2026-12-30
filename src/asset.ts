@@ -1,4 +1,4 @@
-import { Model } from '@expressive/mvc';
+import { def, Model } from '@expressive/mvc';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -23,13 +23,13 @@ const LOADED = new WeakMap<Asset, Loaded>();
  */
 class Asset extends node(THREE.Group) {
   /** The glTF file to load - assigning another swaps the content; unset shows none. */
-  declare url: string | undefined;
+  url: string | undefined = undefined;
 
   /** Name of the animation clip to play; unset plays none. */
-  declare clip: string | undefined;
+  clip: string | undefined = undefined;
 
   /** Whether content from `url` is in place. */
-  declare readonly loaded: boolean;
+  readonly loaded: boolean = def<boolean>((_key, self) => ({ get: () => LOADED.has(self), set: false }));
 
   /** A named object in the loaded content, for per-frame values - undefined until loaded. */
   part<T extends THREE.Object3D = THREE.Object3D>(name: string): T | undefined {
@@ -47,24 +47,6 @@ class Asset extends node(THREE.Group) {
 
     return loading;
   }
-}
-
-function member(self: Asset, key: 'url' | 'clip') {
-  if (Object.getOwnPropertyDescriptor(self, key)) return;
-
-  let value: unknown;
-
-  (self as Model).set(key, {
-    get: () => value,
-    set(next: unknown) {
-      if (next !== value) {
-        value = next;
-        self.set(key);
-      }
-
-      throw false;
-    }
-  });
 }
 
 function stale(self: Asset) {
@@ -121,24 +103,14 @@ function play(self: Asset) {
 
 /** The closest `Type` held by an owner of `self`, as a `get(Type)` field finds it, else from context. */
 function nearest<T extends Model>(self: Model, Type: Model.Extends<T>): T | undefined {
-  for (let at = self.get(Model, false); at; at = at.get(Model, false)) {
-    let found: T | undefined;
-
-    at.get(Model, (child) => void (found ||= child instanceof Type ? (child as T) : undefined), true)();
-
-    if (found) return found;
-  }
+  for (let at = self.get(Model, false); at; at = at.get(Model, false))
+    for (const [, value] of at) if (value instanceof Type && value.get(Model, false) === at) return value as T;
 
   return self.get(Type as Model.Type<T>, false);
 }
 
 Asset.on({
   setup(self) {
-    member(self, 'url');
-    member(self, 'clip');
-
-    (self as Model).set('loaded', { get: () => LOADED.has(self), set: false });
-
     return Promise.resolve().then(async () => {
       while (stale(self) && !self.get(null)) await sync(self, self.url);
     });

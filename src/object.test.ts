@@ -190,14 +190,70 @@ describe('subclass defaults', () => {
     expect(raised.position.y).toBe(5);
   });
 
-  it('will throw if a subclass derives a member with an instruction', () => {
+  it('will write a derived member through to the object', async () => {
     class Derived extends Mesh {
-      geometry = set((self: Derived) => new THREE.BoxGeometry(self.scale.x));
+      size = 1;
+      geometry = set((self: Derived) => new THREE.BoxGeometry(self.size));
     }
 
-    expect(() => Derived.new()).toThrowError(
-      /geometry is stored on its three.js object/
-    );
+    const mesh = Derived.new();
+
+    await flushMicrotasks();
+
+    const first = mesh.geometry;
+    const dispose = vi.spyOn(first, 'dispose');
+
+    expect(meshOf(mesh).geometry).toBe(first);
+
+    mesh.size = 3;
+    await flushMicrotasks();
+
+    expect(mesh.geometry.parameters.width).toBe(3);
+    expect(meshOf(mesh).geometry).toBe(mesh.geometry);
+    expect(dispose).toHaveBeenCalledTimes(1);
+
+    const last = vi.spyOn(mesh.geometry, 'dispose');
+
+    mesh.set(null);
+
+    expect(last).toHaveBeenCalledTimes(1);
+  });
+
+  it('will copy a derived vector into the object', async () => {
+    class Floating extends Mesh {
+      height = 1;
+      position = set((self: Floating) => new THREE.Vector3(0, self.height, 0));
+    }
+
+    const mesh = Floating.new();
+    const { position } = meshOf(mesh);
+
+    await flushMicrotasks();
+    expect(position.y).toBe(1);
+
+    const updated = vi.fn();
+
+    mesh.set('position', () => updated());
+    mesh.height = 4;
+    await flushMicrotasks();
+
+    expect(meshOf(mesh).position).toBe(position);
+    expect(position.y).toBe(4);
+    expect(updated).toHaveBeenCalledTimes(1);
+  });
+
+  it('will place a member once it loads', async () => {
+    const geometry = new THREE.SphereGeometry();
+
+    class Loaded extends Mesh {
+      geometry = set(async () => geometry);
+    }
+
+    const mesh = Loaded.new();
+
+    await flushMicrotasks();
+
+    expect(meshOf(mesh).geometry).toBe(geometry);
   });
 });
 
