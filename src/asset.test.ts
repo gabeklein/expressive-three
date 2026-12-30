@@ -257,10 +257,12 @@ describe('Asset', () => {
     }
 
     const stage = Stage.new();
+    const updated = vi.fn();
 
+    stage.robot.set((key) => updated(key));
     stage.robot.clip = 'Spin';
     stage.robot.url = '/robot.glb';
-    await expect(stage.robot).toHaveUpdated('clip');
+    expect(updated.mock.calls).toEqual([['clip']]);
     expect(stage.robot.loaded).toBe(false);
 
     file('/robot.glb').resolve(model('robot'));
