@@ -10,13 +10,13 @@ class Frame extends Model {
   protected _handlers = new Set<Frame.Handler>();
   protected _elapsed = 0;
 
-  /** Run `handler` every frame. Returns a function to stop. */
+  /** Run `handler` every frame, until the effect, `new()` or gesture it was added in ends. Returns a function to stop sooner. */
   each(handler: Frame.Handler) {
-    this._handlers.add(handler);
+    return during(this, () => {
+      this._handlers.add(handler);
 
-    return () => {
-      this._handlers.delete(handler);
-    };
+      return () => this._handlers.delete(handler);
+    });
   }
 
   /** Advance the clock by `delta` seconds and run every handler. */
@@ -25,6 +25,17 @@ class Frame extends Model {
 
     for (const handler of this._handlers) handler(delta, this._elapsed);
   }
+}
+
+/** Run `start` until stopped, `self` is destroyed, or the effect this is called in ends - then what it returned. */
+function during(self: Model, start: () => (() => unknown) | void) {
+  const stop = self.get(() => {
+    const end = start();
+
+    return () => void end?.();
+  });
+
+  return () => stop();
 }
 
 /** Longest step `loop()` passes - a tab returning from the background does not jump the clock. */
@@ -50,4 +61,4 @@ function loop(frame: Pick<Frame, 'tick'>, schedule: Frame.Schedule) {
   };
 }
 
-export { Frame, loop };
+export { during, Frame, loop };

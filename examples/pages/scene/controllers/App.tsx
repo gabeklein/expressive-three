@@ -44,7 +44,7 @@ class Mob extends Mesh {
     const angle = Math.random() * Math.PI * 2;
     const velocity = new Vector3(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(SPEED);
 
-    return this.frame.each((delta) => {
+    this.frame.each((delta) => {
       const { position } = this;
 
       position.addScaledVector(velocity, delta);
@@ -91,7 +91,7 @@ class Spawner extends Model {
   protected new() {
     let waited = 0;
 
-    return this.frame.each((delta) => {
+    this.frame.each((delta) => {
       const { mobs } = this.arena;
 
       if (this.paused || mobs.size >= this.cap) return;

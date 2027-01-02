@@ -31,7 +31,7 @@ class Mob extends Mesh {
   material = new MeshBasicMaterial({ color: new Color('tomato') });
 
   protected new() {
-    return this.frame.each((_, elapsed) => {
+    this.frame.each((_, elapsed) => {
       this.position.y = Math.sin(elapsed * 3 + this.position.x) * 0.15;
     });
   }
