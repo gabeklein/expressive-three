@@ -1,4 +1,3 @@
-import { Component } from '@expressive/mvc';
 import { Frame, get, has, Mesh, PerspectiveCamera, Scene, Model, Viewport } from '@expressive/three';
 import { Color, CylinderGeometry, Euler, MeshBasicMaterial, PlaneGeometry, SphereGeometry, Vector3 } from 'three';
 
@@ -149,23 +148,19 @@ class Eye extends PerspectiveCamera {
   }
 }
 
-class Game extends Viewport {
+class Controlled extends Viewport {
   scene = new Arena();
   camera = new Eye();
 
   spawner = new Spawner();
   radar = new Radar();
-}
-
-class Controlled extends Component {
-  game = new Game();
 
   render() {
-    const { spawner, radar } = this.game;
+    const { spawner, radar } = this;
 
     return (
       <>
-        <canvas className="stage" ref={this.game.canvas} />
+        {super.render({ className: 'stage' })}
         <div className="controls">
           <button onClick={() => (spawner.paused = !spawner.paused)}>
             {spawner.paused ? 'Resume' : 'Pause'}

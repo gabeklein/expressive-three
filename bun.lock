@@ -5,6 +5,7 @@
     "": {
       "name": "expressive-three",
       "dependencies": {
+        "@expressive/jsx": "^0.3.0",
         "@expressive/mvc": "^0.101.0",
       },
       "devDependencies": {

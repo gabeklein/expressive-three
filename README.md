@@ -39,7 +39,7 @@ class Game extends Viewport {
 const game = Game.new();
 const arena = game.scene;
 
-// any host: <canvas ref={game.canvas} /> - or game.attach(canvas | gl)
+// in a host's tree: <Game className="stage" /> - or game.attach(canvas | gl)
 
 arena.spinner.position = new THREE.Vector3(0, 2, 0); // copied into the object, dispatched
 arena.spinner.position.y += 1; // in place, silent - `set('position')` to announce
@@ -72,7 +72,9 @@ arena.spinner.boost(1);
   them and disposed when the last one replaces them or is destroyed. Sharing
   needs no marking.
 - **`Viewport`** - the one host-facing root. Owns the renderer and a `Frame`; a
-  subclass supplies `scene` and `camera`. Draws every frame while attached to a
+  subclass supplies `scene` and `camera`. A `Component` - `<Game className="stage" />`
+  renders its canvas in a dom or React tree, fields are props, and the rest reach the
+  canvas. Override `render()` to put controls beside `super.render(props)`. Draws every frame while attached to a
   canvas or WebGL context, sizing renderer and camera to it - including a camera
   assigned later. `draw()` is protected - override to wrap it; `_renderer` is a
   `WebGLRenderer` unless `createRenderer()` returns another (`Viewport<R>`).

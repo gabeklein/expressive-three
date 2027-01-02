@@ -16,13 +16,13 @@ Declaration order:
 
 1. Imports, then module constants.
 2. `export default` - a frame: `<div className="container">` holding the `<h1>`, the descriptive `<p>`, the demo as an element (`<Spinning />`), and any trailing `<small>` note. The export comes first because it is what the reader looks for.
-3. Supporting classes and components - scene nodes first, then the `Viewport`, then the demo `Component`.
+3. Supporting classes and components - scene nodes first, then the demo `Viewport`.
 4. Helper functions last.
 
 Style:
 
 - All descriptive copy lives in the frame. Copy over comments: anything a comment would explain belongs in the page's visible copy. Keep a comment only for cryptic math.
-- The demo is a `Component` (from `@expressive/mvc`) owning its `Viewport` as a field (`game = new Game()`) and rendering `<canvas className="stage" ref={this.game.canvas} />` plus any controls. Destroying the page destroys the game.
+- The demo is the `Viewport`, rendered as an element (`<Spinning />`). Its `render()` puts any controls beside `{super.render({ className: 'stage' })}`. Leaving the page destroys it.
 - `new Child()` for owned nodes, never `Child.new()`. Owned collections use `has()`.
 - Animate inside `frame.each` by mutating live vectors (`this.rotation.y += …`); assign to place. Never animate by assignment.
 - Build on `@expressive/three`'s public exports only. Primitives come from `three` (`BoxGeometry`, `Color`, `Vector3`). Something awkward to express is a finding - note it in the PR, don't work around it with `_object`.

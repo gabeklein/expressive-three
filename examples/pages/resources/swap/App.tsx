@@ -1,4 +1,3 @@
-import { Component } from '@expressive/mvc';
 import { has, Mesh, OrthographicCamera, Scene, Viewport } from '@expressive/three';
 import {
   BoxGeometry,
@@ -72,7 +71,7 @@ class Eye extends OrthographicCamera {
   position = new Vector3(0, 0, 10);
 }
 
-class Workshop extends Viewport {
+class Shelving extends Viewport {
   scene = new Shelf();
   camera = new Eye();
 
@@ -82,18 +81,14 @@ class Workshop extends Viewport {
     super.draw();
     this.geometries = this._renderer!.info.memory.geometries;
   }
-}
-
-class Shelving extends Component {
-  game = new Workshop();
 
   render() {
-    const { scene, geometries } = this.game;
+    const { scene, geometries } = this;
     const { shapes } = scene;
 
     return (
       <>
-        <canvas className="stage" ref={this.game.canvas} />
+        {super.render({ className: 'stage' })}
         <div className="controls">
           {SLOTS.map((slot) => {
             const shape = scene.at(slot);

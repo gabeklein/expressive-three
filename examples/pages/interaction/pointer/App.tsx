@@ -1,4 +1,3 @@
-import { Component } from '@expressive/mvc';
 import { Frame, get, Mesh, PerspectiveCamera, Pointer, pointer, Scene, Viewport } from '@expressive/three';
 import { BoxGeometry, MeshBasicMaterial, Vector3 } from 'three';
 
@@ -23,7 +22,7 @@ export default () => (
       The viewport's <code>Pointer</code> holds what it aims at as <code>hit</code>. The inspector below
       the canvas reads it through context and shows that crate's own fields.
     </p>
-    <Picking />
+    <Game />
   </div>
 );
 
@@ -88,18 +87,14 @@ class Game extends Viewport {
   scene = new Yard();
   camera = new Eye();
   moving = false;
-}
-
-class Picking extends Component {
-  game = new Game();
 
   render() {
     return (
       <>
-        <canvas className="stage" ref={this.game.canvas} />
+        {super.render({ className: 'stage' })}
         <div className="controls">
-          <button onClick={() => (this.game.moving = !this.game.moving)}>
-            {this.game.moving ? 'Stop moving' : 'Move'}
+          <button onClick={() => (this.moving = !this.moving)}>
+            {this.moving ? 'Stop moving' : 'Move'}
           </button>
         </div>
         <Inspector />
