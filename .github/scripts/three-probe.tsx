@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {
   DirectionalLight,
+  Instance,
+  InstancedMesh,
   Mesh,
   OrthographicCamera,
   PerspectiveCamera,
@@ -144,6 +146,52 @@ await new Promise<void>((resolve) => {
 });
 
 lit.set(null);
+
+class Crowd extends InstancedMesh {
+  geometry = new THREE.BoxGeometry(2, 2, 2);
+  material = new THREE.MeshBasicMaterial();
+  one = new Instance({ color: new THREE.Color(0xff0000) });
+}
+
+class Crowded extends Scene {
+  crowd = new Crowd();
+}
+
+class CrowdProbe extends Reader {
+  scene = new Crowded();
+  camera = new Eye();
+}
+
+const third = document.createElement('canvas');
+third.style.cssText = element.style.cssText;
+document.body.append(third);
+
+const many = CrowdProbe.new();
+const { crowd } = many.scene;
+const extra: Instance[] = [];
+
+many._steps.push(
+  () => (crowd.one.position.x = 10),
+  () => {
+    for (let i = 0; i < 40; i++)
+      extra.push(Instance.new({ parent: crowd, color: new THREE.Color(0xff0000), position: new THREE.Vector3(i - 39, 0, 0) }));
+  },
+  () => extra.forEach((each) => (each.visible = false))
+);
+
+await new Promise<void>((resolve) => {
+  many._done = resolve;
+  many.attach(third);
+});
+
+many.set(null);
+
+const [alone, aside, grown, hidden] = many._frames;
+
+check('an instance draws in its color', red(alone.center), `center ${show(alone.center)}`);
+check('an instance moved in place is gone', dark(aside.center), `center ${show(aside.center)}`);
+check('instances past the first buffers draw', red(grown.center), `center ${show(grown.center)}`);
+check('hidden instances do not draw', dark(hidden.center), `center ${show(hidden.center)}`);
 
 const [shone, dimmed, , blue] = lit._frames;
 const blueish = (p: Pixel) => p[2] > 120 && p[0] < 40 && p[1] < 40;

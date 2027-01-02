@@ -78,6 +78,10 @@ arena.spinner.boost(1);
   canvas or WebGL context, sizing renderer and camera to it - including a camera
   assigned later. `draw()` is protected - override to wrap it; `_renderer` is a
   `WebGLRenderer` unless `createRenderer()` returns another (`Viewport<R>`).
+- **`InstancedMesh`** - one `geometry` and `material` drawn in a single call for every
+  `Instance` placed directly under it. An instance is a node: live transforms,
+  `visible`, `color` (multiplies the material's), and `pointer()`. Hold them in a pool -
+  `mobs = has(Mob)`. Never culled.
 - **Shadows** - `shadows = true` on the Viewport turns on shadow maps. A node
   marks itself `castShadow` or `receiveShadow`; a light that throws shadows
   exposes `shadow` live - size its map and camera bounds in place, then

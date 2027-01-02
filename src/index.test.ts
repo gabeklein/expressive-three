@@ -12,6 +12,8 @@ describe('public surface', () => {
       'Frame',
       'Group',
       'HemisphereLight',
+      'Instance',
+      'InstancedMesh',
       'Light',
       'Mesh',
       'Model',

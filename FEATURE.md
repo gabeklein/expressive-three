@@ -31,6 +31,7 @@ Built: `Object3D`, `Group`, `Scene`, `Mesh`; member contract for `visible`, `geo
 - [x] Viewport root - renderer, resize, loop, `draw()`.
 - [x] Camera and light nodes - `PerspectiveCamera`, `OrthographicCamera` (a Viewport keeps its vertical extent and fits the width); `Light` (`color`, `intensity`) with `AmbientLight`, `HemisphereLight`, `DirectionalLight`, `PointLight`, `SpotLight`.
 - [x] Asset node - `Asset` loads a glTF `url` once per URL and clones its scene under the node. Loading holds `ready` (a setup handler's promise), so an owner is ready once every asset under it has loaded. `url` reassigns to swap content - the old content stays until the new lands, and only the newest assignment loads; unset shows none. `loaded` is read-only. `clip` plays a named animation on the nearest `Frame` and unsetting it fades to the rest pose; `part(name)` reaches a loaded object for per-frame values. A failed first load reports to `catch` and destroys the node; a failed swap reports and keeps the old content. A failed URL leaves the cache, so the next instance retries. Placement runs at `ready`, so a group owning an asset is placed once the load lands - subtrees appear complete. Shared geometry belongs to the cache and is not disposed per instance.
+- [x] Instancing - `InstancedMesh` draws every `Instance` directly under it in one call. Instances are ordinary nodes, so ownership, placement, pools and pointer targets work unchanged; transforms mutate silently, so matrices and colors are copied from them whenever world matrices update (~1.3ms per 10,000). Buffers start at 16, grow by doubling and are released on growth and destroy. No culling - bounds would have to be recomputed over every instance each frame. An `Instance` costs ~70µs to create; past tens of thousands, a hand-written `Object3D` over three's own class is the tool.
 - [x] Shadows - `castShadow` and `receiveShadow` on every node; `shadow` live on lights which throw them; `shadows` on the Viewport enables PCF shadow maps (three r185 deprecates the soft variant) and recompiles the scene's materials on a change, which three does not do itself.
 - [x] Textures - `texture(url, settings?)` loads once per URL and shares; an `.hdr` loads through `HDRLoader` mapped equirectangular, with an empty image until it lands so three does not bake its environment from the 1×1 placeholder (it does once, and keeps it). Textures are not counted for disposal - cached for the page.
 - [x] Orbit controls - `orbit(settings?)` on a Viewport installs three's `OrbitControls` from an effect on `surface` (now read-only state) and `camera`, updated each frame, disposed on detach.
@@ -75,7 +76,7 @@ None.
 - Tuple form for transforms (`position = [0, 1, 0]`) - needs mvc's `Model.Assign` to honour setter types (new public type), or stays out.
 - World-preserving reparent (three's `attach`) as a node method; pooling helpers.
 - Lazy matrices - `matrixAutoUpdate` off; recompute only subtrees a setter moved.
-- Batching static subtrees - merged geometry, `InstancedMesh`, `BatchedMesh`.
+- Batching static subtrees - merged geometry, `BatchedMesh`.
 - JSX - host-rendered placement as a second attachment source (host-rendered instances have no owner, so no conflict), or reading the element tree directly.
 
 ## Non-goals
