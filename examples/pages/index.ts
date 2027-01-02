@@ -1,1 +1,1 @@
-export default ['essentials', 'scene', 'look', 'resources', 'interaction'];
+export default ['essentials', 'scene', 'look', 'resources', 'interaction', 'recipes'];

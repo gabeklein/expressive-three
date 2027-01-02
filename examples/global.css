@@ -53,6 +53,8 @@ canvas.stage {
   margin: var(--s3) 0;
 }
 
+button[aria-pressed='true'] { outline: 2px solid var(--accent); }
+
 small { color: var(--muted); }
 
 .source {
