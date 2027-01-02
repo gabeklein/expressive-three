@@ -1,4 +1,3 @@
-import { Component } from '@expressive/mvc';
 import { Asset, OrthographicCamera, Scene, Viewport } from '@expressive/three';
 import { Vector3 } from 'three';
 
@@ -38,20 +37,16 @@ class Eye extends OrthographicCamera {
   bottom = -3;
 }
 
-class Game extends Viewport {
+class Showcase extends Viewport {
   scene = new Stage();
   camera = new Eye();
-}
-
-class Showcase extends Component {
-  game = new Game();
 
   render() {
-    const { robot } = this.game.scene;
+    const { robot } = this.scene;
 
     return (
       <>
-        <canvas className="stage" ref={this.game.canvas} />
+        {super.render({ className: 'stage' })}
         <div className="controls">
           <button onClick={() => (robot.clip = 'Slide')}>Slide</button>
           <button onClick={() => (robot.clip = undefined)}>Stop</button>

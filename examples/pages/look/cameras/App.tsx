@@ -1,4 +1,3 @@
-import { Component } from '@expressive/mvc';
 import {
   Frame,
   get,
@@ -81,7 +80,7 @@ class Rider extends PerspectiveCamera {
   position = new Vector3(0, 0, 6);
 }
 
-class Bench extends Viewport {
+class Projection extends Viewport {
   scene = new Shelf();
 
   front = new Front();
@@ -89,13 +88,9 @@ class Bench extends Viewport {
   rider = new Rider({ parent: this.scene.orbit });
 
   camera: Front | Flat | Rider = this.front;
-}
-
-class Projection extends Component {
-  bench = new Bench();
 
   render() {
-    const { camera, front, flat, rider } = this.bench;
+    const { camera, front, flat, rider } = this;
     const choices = [
       ['Perspective', front],
       ['Orthographic', flat],
@@ -104,13 +99,13 @@ class Projection extends Component {
 
     return (
       <>
-        <canvas className="stage" ref={this.bench.canvas} />
+        {super.render({ className: 'stage' })}
         <div className="controls">
           {choices.map(([label, option]) => (
             <button
               key={label}
               aria-pressed={camera.is === option.is}
-              onClick={() => (this.bench.camera = option)}>
+              onClick={() => (this.camera = option)}>
               {label}
             </button>
           ))}

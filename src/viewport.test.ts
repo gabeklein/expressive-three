@@ -5,6 +5,7 @@ import { OrthographicCamera, PerspectiveCamera } from './camera';
 import { Frame } from './frame';
 import { Mesh, objectOf, Scene } from './object';
 import { Viewport } from './viewport';
+import { propsOf, typeOf } from '@expressive/jsx/jsx-runtime';
 import { flushMicrotasks } from '../test.setup';
 import { get } from '@expressive/mvc';
 
@@ -66,6 +67,22 @@ class Test extends Viewport<Viewport.Renderer> {
 }
 
 describe('Viewport', () => {
+  it('will render a canvas which draws it, given attributes but not its own fields', () => {
+    const onClick = vi.fn();
+    const test = Test.new({ className: 'stage', shadows: true, fallback: 'wait', onClick });
+    const element = test.render(test.props);
+
+    expect(typeOf(element)).toBe('canvas');
+    expect(propsOf(element)).toEqual({ className: 'stage', onClick, ref: test.canvas });
+    expect(test.shadows).toBe(true);
+  });
+
+  it('will render without props', () => {
+    const test = Test.new();
+
+    expect(propsOf(test.render())).toEqual({ ref: test.canvas });
+  });
+
   it('will draw the scene through its camera after the clock ticks', () => {
     const order: string[] = [];
 

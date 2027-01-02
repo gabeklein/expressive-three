@@ -1,4 +1,3 @@
-import { Component } from '@expressive/mvc';
 import { AmbientLight, Frame, get, Mesh, PerspectiveCamera, PointLight, Scene, Viewport } from '@expressive/three';
 import { Color, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
 
@@ -61,20 +60,16 @@ class Eye extends PerspectiveCamera {
   position = new Vector3(0, 0, 6);
 }
 
-class Game extends Viewport {
+class Lighting extends Viewport {
   scene = new Room();
   camera = new Eye();
-}
-
-class Lighting extends Component {
-  game = new Game();
 
   render() {
-    const { lamp } = this.game.scene;
+    const { lamp } = this.scene;
 
     return (
       <>
-        <canvas className="stage" ref={this.game.canvas} />
+        {super.render({ className: 'stage' })}
         <div className="controls">
           <button onClick={() => (lamp.orbiting ? lamp.hold() : (lamp.orbiting = true))}>
             {lamp.orbiting ? 'Hold in front' : 'Orbit'}

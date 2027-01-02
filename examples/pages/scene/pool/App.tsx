@@ -1,4 +1,3 @@
-import { Component } from '@expressive/mvc';
 import { Frame, get, has, Mesh, OrthographicCamera, Scene, Model, Viewport } from '@expressive/three';
 import { BoxGeometry, Color, MeshBasicMaterial, Vector3 } from 'three';
 
@@ -67,23 +66,19 @@ class Mobs extends Model {
   }
 }
 
-class Game extends Viewport {
+class Spawning extends Viewport {
   scene = new Arena();
   camera = new Eye();
   mobs = new Mobs();
-}
-
-class Spawning extends Component {
-  game = new Game();
 
   render() {
-    const { children } = this.game.scene;
-    const { mobs } = this.game;
+    const { children } = this.scene;
+    const { mobs } = this;
     const { pool, idle } = mobs;
 
     return (
       <>
-        <canvas className="stage" ref={this.game.canvas} />
+        {super.render({ className: 'stage' })}
         <div className="controls">
           <button disabled={children.length >= SLOTS} onClick={() => mobs.spawn()}>
             Spawn

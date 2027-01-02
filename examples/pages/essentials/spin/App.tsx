@@ -1,4 +1,3 @@
-import { Component } from '@expressive/mvc';
 import { Frame, get, Mesh, PerspectiveCamera, Scene, Viewport } from '@expressive/three';
 import { BoxGeometry, Color, MeshBasicMaterial, Vector3 } from 'three';
 
@@ -36,20 +35,16 @@ class Eye extends PerspectiveCamera {
   position = new Vector3(0, 0, 6);
 }
 
-class Game extends Viewport {
+class Spinning extends Viewport {
   scene = new Stage();
   camera = new Eye();
-}
-
-class Spinning extends Component {
-  game = new Game();
 
   render() {
-    const { spinner } = this.game.scene;
+    const { spinner } = this.scene;
 
     return (
       <>
-        <canvas className="stage" ref={this.game.canvas} />
+        {super.render({ className: 'stage' })}
         <div className="controls">
           <button onClick={() => (spinner.speed *= 2)}>Faster</button>
           <span className="speed">{spinner.speed}x</span>

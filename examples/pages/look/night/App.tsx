@@ -1,4 +1,3 @@
-import { Component } from '@expressive/mvc';
 import { orbit, PerspectiveCamera, Viewport } from '@expressive/three';
 import { Vector3 } from 'three';
 
@@ -29,7 +28,7 @@ class Eye extends PerspectiveCamera {
   fov = 45;
 }
 
-class Game extends Viewport {
+class Scenery extends Viewport {
   scene = new Yard();
   camera = new Eye();
   shadows = true;
@@ -41,22 +40,16 @@ class Game extends Viewport {
     minDistance: 4,
     maxDistance: 25
   });
-}
-
-class Scenery extends Component {
-  game = new Game();
 
   render() {
-    const { game } = this;
-
     return (
       <>
-        <canvas className="stage" ref={game.canvas} />
+        {super.render({ className: 'stage' })}
         <div className="controls">
-          <button onClick={() => (game.shadows = !game.shadows)}>
-            {game.shadows ? 'Switch shadows off' : 'Switch shadows on'}
+          <button onClick={() => (this.shadows = !this.shadows)}>
+            {this.shadows ? 'Switch shadows off' : 'Switch shadows on'}
           </button>
-          <span className="shadows">{game.shadows ? 'shadows on' : 'shadows off'}</span>
+          <span className="shadows">{this.shadows ? 'shadows on' : 'shadows off'}</span>
         </div>
       </>
     );

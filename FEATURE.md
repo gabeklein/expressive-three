@@ -8,7 +8,7 @@ A three.js scene graph built as an addressable `Model` tree. Nodes are classes, 
 
 ## Agreed shape
 
-- **Nodes are `Model`s**, not `Component`s. JSX is at most sugar for props and children - not designed around.
+- **Nodes are `Model`s**, not `Component`s - only `Viewport` renders. JSX is at most sugar for props and children - not designed around.
 - **Placement defaults to ownership.** Ownership (`get(Model)`) is lifetime; placement is where a node draws. Unplaced, a node attaches under the nearest owning `Object3D`, past owners which are not nodes. References (`get()`) and guests (already-active instances) do not attach. `parent` places explicitly - a node, `null` for nowhere, or an instruction (`parent = get(World)`); it stays out of the store, so the node held there is not adopted. `children` is the read view, one parent at a time. Placement never touches lifetime - pools spawn by placing and despawn by unplacing; a destroyed parent returns its placed nodes to their owner. Only edges between our nodes are managed; three never writes back.
 - **Existence is the ownership lifecycle** - field assignment, pool add/delete, destroy. Gating is state, not conditional rendering.
 - **GPU resources are reference-counted.** Geometry and materials held by members (each entry of a material list) are counted across nodes - assignment holds, replacement and destroy release, the last release disposes. No markers: sharing is common (three's `clone()` shares, loaded models share) and an over-eager dispose only costs a re-upload on next use. `FinalizationRegistry` does not fit - GPU memory is invisible to the collector. Resources attached through `_object` are not counted.
@@ -18,7 +18,7 @@ A three.js scene graph built as an addressable `Model` tree. Nodes are classes, 
 - **Internals are protected** - `_object`, `create()`. `_object` is a getter over a module-private store; reaching it marks the node, and `draw()` checks marked nodes' structure - a node moved there instead of through `parent` warns once and goes back, unless it now sits under a foreign object (a loaded bone). Values in frame handlers go through members; structure and lifecycle never go through `_object`. The base is generic (`Object3D<T>`), so `_object` is typed per subclass.
 - **Per-frame work is imperative** - `Frame.each` mutating live vectors (`this.rotation.y += …`), dispatching nothing. A dispatch costs ~1.7µs per write against ~9ns in place, so continuous motion mutates. Reactive state describes what exists; the clock drives what it does.
 - **Listeners end with their scope** - `frame.each` and `focus.select/hold/drag` register as effects, so each ends with the effect, `new()`, hold or drag it was added in, when its source is destroyed, or on the function returned. Not joined after an `await`. A `select` has no duration, so what it adds stays until stopped.
-- **One host-facing root** - `Viewport` owns the renderer and a `Frame`; a subclass supplies `scene` and `camera`. It never renders anything itself: a host hands it a surface - `attach(canvas | gl)`, or `<canvas ref={viewport.canvas} />` - so the package carries no host code. A WebGL context attaches the same way; React Native's `GLView` is untested (see Bullpen). Its frame hook is `draw()` - `render` is the host's content method on a rendered instance. Drawing is continuous while attached.
+- **One host-facing root** - `Viewport` owns the renderer and a `Frame`; a subclass supplies `scene` and `camera`. It is a `Component` whose `render()` is one `<canvas>`, created through the host-neutral `@expressive/jsx`, so `<Game className="stage" />` works in dom and React and the package carries no host code. Props which are not its members reach the canvas; they are typed `any` until mvc has host-mapped intrinsics. Outside a tree, a host hands it a surface - `attach(canvas | gl)`, or its own `<canvas ref={viewport.canvas} />`. A WebGL context attaches the same way; React Native's `GLView` is untested (see Bullpen). Its frame hook is `draw()` - `render()` is the host's. Drawing is continuous while attached.
 
 ## Status
 
@@ -72,7 +72,6 @@ None.
 - Texture disposal - `material.dispose()` leaves textures; counting them means walking a material's texture slots. A pin for resources too large to re-upload, if that cost shows up.
 - Shadows - `castShadow`/`receiveShadow` members and a Viewport switch for the renderer's shadow map.
 - React Native entry or recipe - `GLView` context, `endFrameEXP()` after each draw, resize and frame pacing without `ResizeObserver`.
-- A host Component rendering its own `<canvas>` and sizing wrapper - per host, once a standalone canvas exists.
 - Tuple form for transforms (`position = [0, 1, 0]`) - needs mvc's `Model.Assign` to honour setter types (new public type), or stays out.
 - World-preserving reparent (three's `attach`) as a node method; pooling helpers.
 - Lazy matrices - `matrixAutoUpdate` off; recompute only subtrees a setter moved.
