@@ -1,1 +1,1 @@
-export default ['pool', 'controllers', 'asset'];
+export default ['pool', 'crowd', 'controllers', 'asset'];
