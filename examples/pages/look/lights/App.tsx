@@ -45,7 +45,7 @@ class Lamp extends PointLight {
   }
 
   protected new() {
-    return this.frame.each((delta) => {
+    this.frame.each((delta) => {
       if (this.orbiting) this.position.applyAxisAngle(UP, delta);
     });
   }

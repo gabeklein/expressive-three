@@ -117,7 +117,7 @@ class Ghost extends PointLight {
   distance = 7;
 
   protected new() {
-    return this.frame.each((_, elapsed) => {
+    this.frame.each((_, elapsed) => {
       const angle = elapsed * this.speed + this.offset;
 
       this.position.set(

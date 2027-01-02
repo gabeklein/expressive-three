@@ -3,6 +3,7 @@ import { Model } from '@expressive/mvc';
 import * as THREE from 'three';
 
 import { PerspectiveCamera } from './camera';
+import { Frame } from './frame';
 import { Group, Mesh, objectOf, Scene } from './object';
 import { cast, Pointer, pointer, track } from './pointer';
 import { Viewport } from './viewport';
@@ -502,6 +503,79 @@ describe('gestures', () => {
 
     expect(drag).toHaveBeenCalledTimes(1);
     expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('will end what a hold added when it ends', () => {
+    const frame = Frame.new();
+    const handler = vi.fn();
+    const release = vi.fn();
+    const { game, send } = handled({
+      hold: () => {
+        frame.each(handler);
+        return release;
+      }
+    });
+
+    send('pointerdown');
+    game.wait(0.6);
+    frame.tick(1);
+    send('pointerup');
+    frame.tick(1);
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('will end a hold once when its node is destroyed', () => {
+    const release = vi.fn();
+    const { game, send } = handled({ hold: () => release });
+
+    send('pointerdown');
+    game.wait(0.6);
+    (game.scene as unknown as { box: Mesh }).box.set(null);
+
+    expect(release).toHaveBeenCalledTimes(1);
+
+    send('pointerup');
+    game.step();
+
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('will drop a listener with the effect it was added in', async () => {
+    const drag = vi.fn();
+
+    class Mode extends Model {
+      moving = true;
+    }
+
+    const mode = Mode.new();
+    const { game, send } = handled({});
+    const { box } = game.scene as unknown as { box: Mesh & { focus: Pointer.Focus } };
+
+    send('pointermove');
+    game.step();
+
+    mode.get(({ moving }) => {
+      if (moving) box.focus.drag(drag);
+    });
+
+    send('pointerdown');
+    send('pointermove', 0.52);
+    game.step();
+    send('pointerup', 0.52);
+
+    expect(drag).toHaveBeenCalledTimes(1);
+
+    mode.moving = false;
+    await expect(mode).toHaveUpdated('moving');
+
+    send('pointerdown', 0.52);
+    send('pointermove', 0.5);
+    game.step();
+    send('pointerup', 0.5);
+
+    expect(drag).toHaveBeenCalledTimes(1);
   });
 
   it('will end a gesture when the pointer leaves, or a new press begins', () => {

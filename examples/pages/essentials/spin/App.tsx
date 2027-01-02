@@ -22,7 +22,7 @@ class Spinner extends Mesh {
   material = new MeshBasicMaterial({ color: new Color('tomato') });
 
   protected new() {
-    return this.frame.each((delta) => {
+    this.frame.each((delta) => {
       this.rotation.y += this.speed * delta;
     });
   }

@@ -16,8 +16,8 @@ export default () => (
     <p>
       Dragging depends on a mode the game holds. Each crate reads it with <code>get(Game)</code>, and
       while it is aimed at in move mode its effect adds a <code>drag</code> listener through{' '}
-      <code>focus.drag</code> - returned from the effect, so it goes when either changes. Without it, a
-      dragged press still selects.
+      <code>focus.drag</code> - which goes with the effect when either changes. Without it, a dragged
+      press still selects.
     </p>
     <p>
       The viewport's <code>Pointer</code> holds what it aims at as <code>hit</code>. The inspector below
@@ -49,12 +49,10 @@ export class Crate extends Mesh {
 
   follow(move: Pointer.Move) {
     const origin = this.position.clone();
-    const stop = this.frame.each(() => void this.position.copy(origin).add(move.delta));
 
-    return () => {
-      stop();
-      this.set('position');
-    };
+    this.frame.each(() => void this.position.copy(origin).add(move.delta));
+
+    return () => this.set('position');
   }
 
   protected new() {
@@ -67,10 +65,10 @@ export class Crate extends Mesh {
     this.get(($) => {
       const { focus, game: { moving } } = $;
 
-      if (focus && moving) return focus.drag(this.follow);
+      if (focus && moving) focus.drag(this.follow);
     });
 
-    return this.frame.each((delta) => {
+    this.frame.each((delta) => {
       if (this.spinning) this.rotation.y += delta * 2;
     });
   }

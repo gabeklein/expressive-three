@@ -1,6 +1,7 @@
 import { def, Model } from '@expressive/mvc';
 import * as THREE from 'three';
 
+import { during } from './frame';
 import { nodeOf, Object3D } from './object';
 
 declare namespace Pointer {
@@ -248,9 +249,9 @@ function can(node: Object3D, gesture: keyof Pointer.Handlers) {
 }
 
 function start(node: Object3D, call: (handlers: Pointer.Handlers) => Pointer.End): Pointer.End {
-  const ends = handlers(node).map(call);
+  const ends = handlers(node).map((each) => during(node, () => call(each)));
 
-  return () => ends.forEach((end) => end?.());
+  return () => ends.forEach((end) => end());
 }
 
 function release(aim: Aim, select: boolean | undefined) {
@@ -316,9 +317,11 @@ function focus(node: Object3D, target: Target) {
     const listen = (gesture: keyof Pointer.Handlers) => (handler: never) => {
       const entry = { [gesture]: handler };
 
-      listeners.add(entry);
+      return during(node, () => {
+        listeners.add(entry);
 
-      return () => void listeners.delete(entry);
+        return () => listeners.delete(entry);
+      });
     };
 
     target.focus = Object.freeze({

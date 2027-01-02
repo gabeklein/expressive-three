@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Model } from '@expressive/mvc';
 
 import { Frame, loop } from './frame';
 
@@ -58,6 +59,91 @@ describe('Frame', () => {
 
     await expect(frame).not.toHaveUpdated();
     expect(handler).toHaveBeenCalled();
+  });
+
+  it('will stop a handler with the model whose new() added it', () => {
+    const frame = Frame.new();
+    const handler = vi.fn();
+
+    class Test extends Model {
+      protected new() {
+        frame.each(handler);
+      }
+    }
+
+    const test = Test.new();
+
+    frame.tick(1);
+    test.set(null);
+    frame.tick(1);
+
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([true, false])('will stop a handler with the effect it was added in, returned: %s', async (returned) => {
+    const frame = Frame.new();
+    const handler = vi.fn();
+
+    class Test extends Model {
+      on = true;
+      count = 0;
+    }
+
+    const test = Test.new();
+
+    test.get(({ on, count }) => {
+      if (!on) return;
+
+      const stop = frame.each(() => handler(count));
+
+      if (returned) return stop;
+    });
+
+    frame.tick(1);
+    test.count = 1;
+    await expect(test).toHaveUpdated('count');
+    frame.tick(1);
+
+    test.on = false;
+    await expect(test).toHaveUpdated('on');
+    frame.tick(1);
+
+    expect(handler.mock.calls).toEqual([[0], [1]]);
+  });
+
+  it('will not rerun the effect a handler was added in', async () => {
+    const effect = vi.fn();
+    const handler = vi.fn();
+
+    class Test extends Model {
+      frame = new Frame();
+    }
+
+    const test = Test.new();
+
+    test.get(({ frame }) => {
+      effect();
+      frame.each(handler);
+    });
+
+    test.frame.tick(1);
+    await expect(test).not.toHaveUpdated();
+    test.frame.tick(1);
+
+    expect(effect).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it('will drop its handlers when destroyed', () => {
+    const frame = Frame.new();
+    const handler = vi.fn();
+    const stop = frame.each(handler);
+
+    frame.set(null);
+    frame.tick(1);
+    stop();
+
+    expect(handler).not.toHaveBeenCalled();
   });
 });
 

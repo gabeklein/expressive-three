@@ -42,7 +42,7 @@ class Orbit extends Group {
   frame = get(Frame);
 
   protected new() {
-    return this.frame.each((delta) => {
+    this.frame.each((delta) => {
       this.rotation.y += 0.6 * delta;
     });
   }
