@@ -68,6 +68,11 @@ arena.spinner.boost(1);
   and cloned per instance; loading holds `ready`, so an owner is ready once its
   assets are. `clip` plays a named animation; `part(name)` reaches a loaded
   object for per-frame values.
+- **`Part`** - a named object in the `Asset` owning it, as a node:
+  `seat = new Part({ name: 'Seat' })`. It stays where the file put it and reads as the
+  file has it; a member set on it (`material`, `visible`, `position`) replaces the
+  file's and carries over when `url` swaps. Assign a `material` rather than mutating the
+  file's, which every copy shares. Takes `pointer()`, and nodes placed under it follow.
 - **Disposal** - geometry and materials are counted across the nodes holding
   them and disposed when the last one replaces them or is destroyed. Sharing
   needs no marking.

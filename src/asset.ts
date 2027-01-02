@@ -4,7 +4,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 import { Frame } from './frame';
-import { node, objectOf } from './object';
+import { adopt, borrow, hold, Mesh, node, objectOf, owner } from './object';
 
 const CACHE = new Map<string, Promise<GLTF>>();
 interface Loaded {
@@ -16,6 +16,7 @@ interface Loaded {
 }
 
 const LOADED = new WeakMap<Asset, Loaded>();
+const PARTS = new WeakMap<Asset, Set<Part>>();
 
 /**
  * A loaded glTF model - `url` names the file, and its scene is cloned under this node. Loading holds
@@ -49,6 +50,36 @@ class Asset extends node(THREE.Group) {
   }
 }
 
+/**
+ * A named object in the `Asset` owning this node. It stays where the file put it and reads as the file
+ * has it; a member set here replaces the file's, and carries over when the asset swaps content.
+ */
+class Part extends Mesh {
+  /** The object's name in the file. */
+  name = '';
+
+  protected create() {
+    borrow(this);
+    return new THREE.Mesh();
+  }
+}
+
+function parts(self: Asset) {
+  let set = PARTS.get(self);
+  if (!set) PARTS.set(self, (set = new Set()));
+  return set;
+}
+
+/** Point `part` at its object in the loaded content. Resources there belong to the cache, so one use is never released. */
+function bind(self: Asset, part: Part) {
+  const object = self.part<THREE.Mesh>(part.name);
+
+  if (object) {
+    hold([object.geometry, object.material].flat());
+    adopt(part, object);
+  } else console.warn(`${self} has no part named "${part.name}" in ${self.url} - ${part} draws nothing.`);
+}
+
 function stale(self: Asset) {
   return self.url !== undefined && LOADED.get(self)?.url !== self.url;
 }
@@ -74,6 +105,7 @@ async function sync(self: Asset, url: string | undefined) {
 
   objectOf(self).add(content);
   LOADED.set(self, { url, content, mixer: new THREE.AnimationMixer(content), clips: gltf.animations });
+  for (const part of parts(self)) bind(self, part);
   self.set('loaded');
   play(self);
 }
@@ -86,6 +118,7 @@ function detach(self: Asset) {
   loaded.mixer.stopAllAction();
   loaded.content.removeFromParent();
   LOADED.delete(self);
+  for (const part of parts(self)) adopt(part, new THREE.Mesh());
   self.set('loaded');
 }
 
@@ -132,4 +165,21 @@ Asset.on({
   }
 });
 
-export { Asset };
+Part.on({
+  ready(self) {
+    let asset = owner(self);
+
+    while (asset && !(asset instanceof Asset)) asset = owner(asset);
+
+    if (!asset) throw new Error(`${self} needs an Asset to own it.`);
+
+    const held = parts(asset);
+
+    held.add(self);
+    if (asset.loaded) bind(asset, self);
+
+    return () => held.delete(self);
+  }
+});
+
+export { Asset, Part };

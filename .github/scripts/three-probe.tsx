@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import {
+  Asset,
   DirectionalLight,
   Instance,
   InstancedMesh,
   Mesh,
   OrthographicCamera,
+  Part,
   PerspectiveCamera,
   Scene,
   Viewport
@@ -192,6 +194,80 @@ check('an instance draws in its color', red(alone.center), `center ${show(alone.
 check('an instance moved in place is gone', dark(aside.center), `center ${show(aside.center)}`);
 check('instances past the first buffers draw', red(grown.center), `center ${show(grown.center)}`);
 check('hidden instances do not draw', dark(hidden.center), `center ${show(hidden.center)}`);
+
+const stock = new THREE.MeshBasicMaterial({ color: 0x0000ff });
+
+class Crate extends Asset {
+  url = 'small';
+  side = new Part({ name: 'Side' });
+
+  protected async load(url: string) {
+    const scene = new THREE.Group();
+    const side = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), stock);
+
+    side.name = 'Side';
+    side.position.x = url == 'away' ? 10 : 0;
+    scene.add(side);
+
+    return { scene, animations: [] } as unknown as Awaited<ReturnType<Asset['load']>>;
+  }
+}
+
+class Store extends Scene {
+  crate = new Crate();
+}
+
+class PartProbe extends Reader {
+  scene = new Store();
+  camera = new Eye();
+}
+
+const fourth = element.cloneNode() as HTMLCanvasElement;
+document.body.append(fourth);
+
+const parted = PartProbe.new();
+const { crate } = parted.scene;
+const turn = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+await turn();
+
+parted._steps.push(
+  () => (crate.side.material = new THREE.MeshBasicMaterial({ color: 0xff0000 })),
+  () => (crate.side.visible = false)
+);
+
+const run = () =>
+  new Promise<void>((resolve) => {
+    parted._done = resolve;
+  });
+
+parted.attach(fourth);
+await run();
+
+const [asFiled, refinished, removed] = parted._frames;
+
+crate.side.visible = true;
+crate.url = 'away';
+await turn();
+await run();
+
+const away = parted._frames.at(-1)!;
+
+crate.url = 'small';
+await turn();
+await run();
+
+const back = parted._frames.at(-1)!;
+
+parted.set(null);
+
+const filed = (p: Pixel) => p[2] > 200 && p[0] < 40;
+
+check('a part draws as its file has it', filed(asFiled.center), `center ${show(asFiled.center)}`);
+check('a material set on a part draws', red(refinished.center), `center ${show(refinished.center)}`);
+check('a hidden part does not draw', dark(removed.center), `center ${show(removed.center)}`);
+check('a part moves where swapped content puts it', dark(away.center), `center ${show(away.center)}`);
+check('a part keeps its material across swaps', red(back.center), `center ${show(back.center)}`);
 
 const [shone, dimmed, , blue] = lit._frames;
 const blueish = (p: Pixel) => p[2] > 120 && p[0] < 40 && p[1] < 40;
