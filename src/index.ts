@@ -1,5 +1,5 @@
 export { Frame, loop } from './frame';
-export { Asset } from './asset';
+export { Asset, Part } from './asset';
 export { OrthographicCamera, PerspectiveCamera } from './camera';
 export { Instance, InstancedMesh } from './instance';
 export { AmbientLight, DirectionalLight, HemisphereLight, Light, PointLight, SpotLight } from './light';

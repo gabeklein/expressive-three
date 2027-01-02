@@ -7,6 +7,12 @@ const AT = new WeakMap<Object3D, Object3D | undefined>();
 const TOUCHED = new Set<Object3D>();
 const WARNED = new WeakSet<Object3D>();
 const USES = new WeakMap<object, number>();
+const BORROWS = new WeakMap<Object3D, Map<string, Slot>>();
+
+interface Slot {
+  given: unknown;
+  recount(): void;
+}
 
 /** A scene graph node, representing the three.js object `create` returns. */
 abstract class Object3D<T extends THREE.Object3D = THREE.Object3D> extends Model {
@@ -127,39 +133,75 @@ function members(self: Object3D, keys: readonly string[], changed?: (object: THR
  */
 function member(changed?: (object: THREE.Object3D) => void) {
   return def((key, self: Object3D, state: Members) => {
-    const target = objectOf(self);
-    const object = target as unknown as Members;
-    const live = vector(object[key]);
+    const read = () => membersOf(self)[key];
+    const given = copy(read());
+    const live = vector(given);
 
     if (key in state) {
-      place(object, key, state[key], live);
+      place(membersOf(self), key, state[key], live);
       delete state[key];
-      changed?.(target);
+      changed?.(objectOf(self));
     }
 
-    let held = object[key];
+    let held = read();
+
+    const recount = () => {
+      const previous = held;
+
+      if (read() !== previous) {
+        hold((held = read()));
+        release(previous);
+      }
+    };
 
     hold(held);
+    BORROWS.get(self)?.set(key, { given, recount });
 
     return {
-      get: () => object[key],
+      get: read,
       set(value: unknown) {
         try {
-          return write(self, object, key, value, live);
+          return write(self, membersOf(self), key, value, live);
         } finally {
-          const previous = held;
-
-          if (object[key] !== previous) {
-            hold((held = object[key]));
-            release(previous);
-          }
-
-          changed?.(target);
+          recount();
+          changed?.(objectOf(self));
         }
       },
       destroy: () => release(held)
     };
   });
+}
+
+/** Let `self` stand for objects it did not create - it stays where each is found, see `adopt`. */
+function borrow(self: Object3D) {
+  BORROWS.set(self, new Map());
+}
+
+/** Stand for `object` instead - members set on `self` carry over, the rest become what `object` has. */
+function adopt(self: Object3D, object: THREE.Object3D) {
+  const last = objectOf(self);
+  const from = membersOf(self);
+  const to = object as unknown as Members;
+  const slots = BORROWS.get(self)!;
+
+  for (const [key, slot] of slots) {
+    const value = from[key];
+    const kept = vector(value) ? !(value as THREE.Vector3).equals(slot.given as THREE.Vector3) : value !== slot.given;
+
+    slot.given = copy(to[key]);
+    if (kept) place(to, key, value, vector(value));
+  }
+
+  NODE.delete(last);
+  NODE.set(object, self);
+  OBJECT.set(self, object);
+
+  for (const child of placed(self)) object.add(objectOf(child));
+
+  for (const [key, { recount }] of slots) {
+    recount();
+    self.set(key);
+  }
 }
 
 function resources(value: unknown) {
@@ -183,6 +225,14 @@ function release(value: unknown) {
       item.dispose();
     }
   }
+}
+
+function membersOf(self: Object3D) {
+  return objectOf(self) as unknown as Members;
+}
+
+function copy(value: unknown) {
+  return vector(value) ? (value as THREE.Vector3).clone() : value;
 }
 
 function vector(value: unknown) {
@@ -252,6 +302,8 @@ function placement() {
 }
 
 function mount(self: Object3D) {
+  if (BORROWS.has(self)) return () => void NODE.delete(objectOf(self));
+
   const object = objectOf(self);
   let at: Object3D | undefined;
   let release: (() => void) | undefined;
@@ -301,6 +353,8 @@ function mount(self: Object3D) {
  */
 function verify() {
   for (const node of TOUCHED) {
+    if (BORROWS.has(node)) continue;
+
     const object = objectOf(node);
     const at = AT.get(node);
     const expected = at ? objectOf(at) : null;
@@ -324,4 +378,4 @@ function verify() {
 
 Object3D.on({ ready: mount });
 
-export { Group, Mesh, node, nodeOf, Object3D, objectOf, Scene, verify };
+export { adopt, borrow, Group, hold, Mesh, node, nodeOf, Object3D, objectOf, owner, Scene, verify };

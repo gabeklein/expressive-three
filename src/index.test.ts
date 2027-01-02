@@ -19,6 +19,7 @@ describe('public surface', () => {
       'Model',
       'Object3D',
       'OrthographicCamera',
+      'Part',
       'PerspectiveCamera',
       'PointLight',
       'Pointer',
